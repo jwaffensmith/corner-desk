@@ -1,9 +1,14 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { type Editor, Extension } from "@tiptap/core";
 import { Markdown } from "@tiptap/markdown";
+import { TextSelection } from "@tiptap/pm/state";
 import { Placeholder } from "@tiptap/extensions";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
+import {
+  Bold, Code, Italic, Link as LinkIcon, List, ListOrdered, type LucideIcon, Quote, Redo2, Strikethrough,
+  Underline as UnderlineIcon, Undo2, Unlink,
+} from "lucide-react";
 import { Box, Button, Flex, Label } from "theme-ui";
 import { richText } from "./richText";
 
@@ -27,11 +32,11 @@ export default function RichEditor({ value, onChange, onBlur, label, ariaLabel, 
     StarterKit.configure({
       heading: false,
       horizontalRule: false,
-      underline: false,
       link: { openOnClick: false, autolink: true, defaultProtocol: "https" },
     }),
     Markdown.configure({ markedOptions: { gfm: true, breaks: true } }),
     Placeholder.configure({ placeholder: () => latest.current.placeholder }),
+    blockShortcuts,
     Extension.create({
       name: "submitShortcut",
       addKeyboardShortcuts: () => ({
@@ -96,75 +101,140 @@ export default function RichEditor({ value, onChange, onBlur, label, ariaLabel, 
   );
 }
 
+function splitSelectedLines(editor: Editor) {
+  const { state } = editor;
+  const { from, to } = state.selection;
+  const splits: number[] = [];
+  state.doc.nodesBetween(from, to, (node, pos) => {
+    if (!node.isTextblock) return true;
+    const breaks: number[] = [];
+    node.forEach((child, offset) => { if (child.type.name === "hardBreak") breaks.push(pos + 1 + offset); });
+    const first = breaks.findLast((b) => b < from) ?? -Infinity;
+    const last = breaks.find((b) => b >= to) ?? Infinity;
+    splits.push(...breaks.filter((b) => b >= first && b <= last));
+    return false;
+  });
+  if (splits.length === 0) return;
+  const tr = state.tr;
+  for (const b of splits.reverse()) tr.delete(b, b + 1).split(b);
+  // Keep each end on its own line, rather than letting it slide across the new paragraph boundary.
+  const empty = from === to;
+  tr.setSelection(TextSelection.create(tr.doc, tr.mapping.map(from, empty ? -1 : 1), tr.mapping.map(to, -1)));
+  editor.view.dispatch(tr);
+}
+
+const toggleBlock = (editor: Editor, type: "bulletList" | "orderedList" | "blockquote") => {
+  splitSelectedLines(editor);
+  const chain = editor.chain().focus();
+  if (type === "bulletList") return chain.toggleBulletList().run();
+  if (type === "orderedList") return chain.toggleOrderedList().run();
+  return chain.toggleBlockquote().run();
+};
+
+const blockShortcuts = Extension.create({
+  name: "blockShortcuts",
+  priority: 1000,
+  addKeyboardShortcuts: () => ({
+    "Mod-Shift-8": ({ editor }) => toggleBlock(editor, "bulletList"),
+    "Mod-Shift-7": ({ editor }) => toggleBlock(editor, "orderedList"),
+    "Mod-Shift-b": ({ editor }) => toggleBlock(editor, "blockquote"),
+  }),
+});
+
+const MOD = /Mac|iPhone|iPad/.test(navigator.userAgent) ? "⌘" : "Ctrl+";
+
 function Toolbar({ editor }: { editor: Editor }) {
-  const active = useEditorState({
+  const state = useEditorState({
     editor,
     selector: ({ editor: e }) => ({
       bold: e.isActive("bold"),
       italic: e.isActive("italic"),
+      underline: e.isActive("underline"),
+      strike: e.isActive("strike"),
       bulletList: e.isActive("bulletList"),
       orderedList: e.isActive("orderedList"),
+      blockquote: e.isActive("blockquote"),
+      code: e.isActive("code"),
       link: e.isActive("link"),
+      canUndo: e.can().undo(),
+      canRedo: e.can().redo(),
     }),
   });
+  const run = () => editor.chain().focus();
 
   function toggleLink() {
-    if (active.link) {
-      editor.chain().focus().extendMarkRange("link").unsetLink().run();
+    if (state.link) {
+      run().extendMarkRange("link").unsetLink().run();
       return;
     }
     const href = window.prompt("Link URL")?.trim();
     if (!href) return;
-    const chain = editor.chain().focus();
     if (editor.state.selection.empty) {
-      chain.insertContent({ type: "text", text: href, marks: [{ type: "link", attrs: { href } }] }).run();
+      run().insertContent({ type: "text", text: href, marks: [{ type: "link", attrs: { href } }] }).run();
     } else {
-      chain.setLink({ href }).run();
+      run().setLink({ href }).run();
     }
   }
 
   return (
-    <Flex role="toolbar" aria-label="Formatting" sx={{ gap: 1, px: 1, py: 1, borderBottom: "1px solid", borderColor: "muted" }}>
-      <ToolButton label="Bold" shortcut="⌘B" pressed={active.bold} onClick={() => editor.chain().focus().toggleBold().run()}>
-        <b>B</b>
-      </ToolButton>
-      <ToolButton label="Italic" shortcut="⌘I" pressed={active.italic} onClick={() => editor.chain().focus().toggleItalic().run()}>
-        <i>I</i>
-      </ToolButton>
-      <ToolButton label="Bulleted list" pressed={active.bulletList} onClick={() => editor.chain().focus().toggleBulletList().run()}>
-        •
-      </ToolButton>
-      <ToolButton label="Numbered list" pressed={active.orderedList} onClick={() => editor.chain().focus().toggleOrderedList().run()}>
-        1.
-      </ToolButton>
-      <ToolButton label={active.link ? "Remove link" : "Link"} pressed={active.link} onClick={toggleLink}>
-        Link
-      </ToolButton>
+    <Flex
+      role="toolbar"
+      aria-label="Formatting"
+      sx={{
+        alignItems: "center", flexWrap: "wrap", gap: "2px", px: 1, py: 1,
+        bg: "background", borderBottom: "1px solid", borderColor: "border", borderRadius: "4px 4px 0 0",
+      }}
+    >
+      <ToolButton icon={Bold} label="Bold" shortcut={`${MOD}B`} pressed={state.bold} onClick={() => run().toggleBold().run()} />
+      <ToolButton icon={Italic} label="Italic" shortcut={`${MOD}I`} pressed={state.italic} onClick={() => run().toggleItalic().run()} />
+      <ToolButton icon={UnderlineIcon} label="Underline" shortcut={`${MOD}U`} pressed={state.underline} onClick={() => run().toggleUnderline().run()} />
+      <ToolButton icon={Strikethrough} label="Strikethrough" shortcut={`${MOD}Shift+S`} pressed={state.strike} onClick={() => run().toggleStrike().run()} />
+      <Divider />
+      <ToolButton icon={List} label="Bulleted list" shortcut={`${MOD}Shift+8`} pressed={state.bulletList} onClick={() => toggleBlock(editor, "bulletList")} />
+      <ToolButton icon={ListOrdered} label="Numbered list" shortcut={`${MOD}Shift+7`} pressed={state.orderedList} onClick={() => toggleBlock(editor, "orderedList")} />
+      <ToolButton icon={Quote} label="Quote" shortcut={`${MOD}Shift+B`} pressed={state.blockquote} onClick={() => toggleBlock(editor, "blockquote")} />
+      <Divider />
+      <ToolButton icon={Code} label="Code" shortcut={`${MOD}E`} pressed={state.code} onClick={() => run().toggleCode().run()} />
+      <ToolButton icon={state.link ? Unlink : LinkIcon} label={state.link ? "Remove link" : "Link"} pressed={state.link} onClick={toggleLink} />
+      <Box sx={{ ml: "auto", display: "flex", gap: "2px" }}>
+        <ToolButton icon={Undo2} label="Undo" shortcut={`${MOD}Z`} disabled={!state.canUndo} onClick={() => run().undo().run()} />
+        <ToolButton icon={Redo2} label="Redo" shortcut={`${MOD}Shift+Z`} disabled={!state.canRedo} onClick={() => run().redo().run()} />
+      </Box>
     </Flex>
   );
 }
 
-interface ToolButtonProps {
-  label: string;
-  shortcut?: string;
-  pressed: boolean;
-  onClick: () => void;
-  children: ReactNode;
+function Divider() {
+  return <Box aria-hidden sx={{ width: "1px", height: 18, bg: "border", mx: 1 }} />;
 }
 
-function ToolButton({ label, shortcut, pressed, onClick, children }: ToolButtonProps) {
+interface ToolButtonProps {
+  icon: LucideIcon;
+  label: string;
+  shortcut?: string;
+  pressed?: boolean;
+  disabled?: boolean;
+  onClick: () => void;
+}
+
+function ToolButton({ icon: Icon, label, shortcut, pressed, disabled, onClick }: ToolButtonProps) {
   return (
     <Button
       type="button"
       variant="ghost"
       aria-label={label}
       aria-pressed={pressed}
+      disabled={disabled}
       title={shortcut ? `${label} (${shortcut})` : label}
       onMouseDown={(e) => e.preventDefault()}
       onClick={onClick}
-      sx={{ minWidth: 28, height: 28, px: 2, py: 0, fontSize: 1, color: pressed ? "primary" : "secondary", bg: pressed ? "muted" : "transparent" }}
+      sx={{
+        display: "inline-flex", alignItems: "center", justifyContent: "center", width: 30, height: 30, p: 0,
+        color: pressed ? "primary" : "secondary", bg: pressed ? "muted" : "transparent",
+        boxShadow: pressed ? "inset 0 0 0 1px #DCD5C5" : "none",
+      }}
     >
-      {children}
+      <Icon size={16} strokeWidth={pressed ? 2.5 : 2} aria-hidden />
     </Button>
   );
 }

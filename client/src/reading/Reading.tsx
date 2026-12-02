@@ -4,7 +4,8 @@ import type { BookNoteKind } from "@cornerdesk/shared";
 import { type Book, type BookNote, errorMessage, useBooks, useCreateBookNote, useUpdateBookNote } from "../api";
 import { Loading } from "../components/Loading";
 import { RowButton } from "../components/RowButton";
-import { TextArea } from "../components/TextArea";
+import { NoteEditor } from "../components/NoteEditor";
+import { NoteText } from "../components/NoteText";
 import { BookDialog } from "./BookDialog";
 import { KindPicker } from "./KindPicker";
 import { NoteDialog } from "./NoteDialog";
@@ -124,14 +125,14 @@ function NoteRow({ note: n, onOpen }: { note: BookNote; onOpen: () => void }) {
     <Flex as="li" sx={{ alignItems: "start", gap: 1, py: 2, borderTop: "1px solid", borderColor: "muted" }}>
       {n.kind === "WONDERING" ? (
         <RowButton
-          title={n.text}
+          title={<NoteText text={n.text} />}
           dimmed={!!n.answer}
           meta={n.answer ? (
             <>
               {n.location}
-              <Text sx={{ display: "block", fontSize: 1, color: "text", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
-                Answer: {n.answer}
-              </Text>
+              <Box sx={{ fontSize: 1, color: "text" }}>
+                Answer: <NoteText text={n.answer} sx={{ display: "contents", "& > p:first-of-type": { display: "inline" } }} />
+              </Box>
             </>
           ) : n.location}
           onClick={onOpen}
@@ -148,7 +149,7 @@ function NoteRow({ note: n, onOpen }: { note: BookNote; onOpen: () => void }) {
           >
             {starred ? "★" : "☆"}
           </Button>
-          <RowButton title={n.text} meta={n.location} onClick={onOpen} />
+          <RowButton title={<NoteText text={n.text} />} meta={n.location} onClick={onOpen} />
         </>
       )}
     </Flex>
@@ -164,8 +165,8 @@ function AddNote({ book }: { book: Book }) {
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    if (create.isPending) return;
-    e.currentTarget.querySelector("textarea")?.focus();
+    if (create.isPending || !text.trim()) return;
+    e.currentTarget.querySelector<HTMLElement>("[contenteditable]")?.focus();
     create.mutate(
       { bookId: book.id, text, location: location.trim() || null, kind },
       { onSuccess: () => { setText(""); setLocation(""); setKind("NOTE"); } },
@@ -174,16 +175,12 @@ function AddNote({ book }: { book: Book }) {
 
   return (
     <Box as="form" onSubmit={submit}>
-      <TextArea
-        required
+      <NoteEditor
         rows={2}
-        aria-label={`Add a ${wondering ? "wondering" : "note"} to ${book.title}`}
+        ariaLabel={`Add a ${wondering ? "wondering" : "note"} to ${book.title}`}
         placeholder={wondering ? "What are you wondering?" : "Jot a note"}
         value={text}
-        onChange={(e) => setText(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) e.currentTarget.form?.requestSubmit();
-        }}
+        onChange={setText}
       />
       <Flex sx={{ gap: 3, mt: 2, alignItems: "center", flexWrap: "wrap" }}>
         <Input

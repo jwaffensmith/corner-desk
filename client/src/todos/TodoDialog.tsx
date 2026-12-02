@@ -4,7 +4,7 @@ import {
   type Todo, errorMessage, useCreateTodo, useDeleteTodo, useProjects, useTodos, useUpdateTodo,
 } from "../api";
 import { Dialog } from "../components/Dialog";
-import { TextArea } from "../components/TextArea";
+import { NoteEditor } from "../components/NoteEditor";
 
 export function TodoDialog({ todo, onClose }: { todo?: Todo; onClose: () => void }) {
   const categories = [...new Set((useTodos().data ?? []).flatMap((t) => t.category ?? []))].sort();
@@ -74,10 +74,7 @@ export function TodoDialog({ todo, onClose }: { todo?: Todo; onClose: () => void
           </Label>
           <Text variant="meta">Checking it off adds the same to-do for the following week.</Text>
         </Box>
-        <Box>
-          <Label htmlFor="t-notes">Notes (optional)</Label>
-          <TextArea id="t-notes" rows={4} value={notes} onChange={(e) => setNotes(e.target.value)} />
-        </Box>
+        <NoteEditor label="Notes (optional)" rows={4} value={notes} onChange={setNotes} />
         {error && <Text role="alert" sx={{ color: "alert" }}>{error}</Text>}
         <Flex sx={{ gap: 2 }}>
           <Button type="submit">{todo ? "Save" : "Add"}</Button>

@@ -3,7 +3,7 @@ import { Box, Button, Flex, Input, Label, Select, Text } from "theme-ui";
 import type { EventStatus } from "@cornerdesk/shared";
 import { type NetworkingEvent, errorMessage, useCreateEvent, useDeleteEvent, useUpdateEvent } from "../api";
 import { Dialog } from "../components/Dialog";
-import { TextArea } from "../components/TextArea";
+import { NoteEditor } from "../components/NoteEditor";
 import { today } from "../lib/dates";
 
 export const STATUS_LABELS: Record<EventStatus, string> = {
@@ -66,10 +66,7 @@ export function EventDialog({ event, onClose }: { event?: NetworkingEvent; onClo
             <Text variant="meta"><a href={event.url} target="_blank" rel="noreferrer">Open event page</a></Text>
           )}
         </Box>
-        <Box>
-          <Label htmlFor="e-notes">Notes (optional)</Label>
-          <TextArea id="e-notes" rows={4} value={notes} onChange={(e) => setNotes(e.target.value)} />
-        </Box>
+        <NoteEditor label="Notes (optional)" rows={4} value={notes} onChange={setNotes} />
         {error && <Text role="alert" sx={{ color: "alert" }}>{error}</Text>}
         <Flex sx={{ gap: 2 }}>
           <Button type="submit">{event ? "Save" : "Add"}</Button>

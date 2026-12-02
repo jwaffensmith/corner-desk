@@ -3,6 +3,7 @@ import { Box, Button, Card, Flex, Heading, Input, Text } from "theme-ui";
 import { type Project, errorMessage, useCreateTodo, useProjects } from "../api";
 import { Loading } from "../components/Loading";
 import { Meter } from "../components/Meter";
+import { NoteText } from "../components/NoteText";
 import { TodoDialog } from "../todos/TodoDialog";
 import { TodoRow } from "../todos/TodoRow";
 import { ProjectDialog } from "./ProjectDialog";
@@ -74,7 +75,7 @@ function ProjectCard({ project: p, onEdit, onOpenTodo }: CardProps) {
         <Button variant="ghost" aria-label={`Edit ${p.name}`} onClick={onEdit}>Edit</Button>
       </Flex>
 
-      {p.notes && <Text sx={{ whiteSpace: "pre-wrap" }}>{p.notes}</Text>}
+      {p.notes && <NoteText text={p.notes} />}
 
       {p.todos.length > 0 && (
         <Box>

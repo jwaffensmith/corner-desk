@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Box, Text } from "theme-ui";
 
 interface Props {
-  title: string;
+  title: ReactNode;
   meta?: ReactNode;
   dimmed?: boolean;
   struck?: boolean;
@@ -12,24 +12,29 @@ interface Props {
 export function RowButton({ title, meta, dimmed, struck, onClick }: Props) {
   return (
     <Box
-      as="button"
-      onClick={onClick}
+      role="button"
+      tabIndex={0}
+      onClick={(e) => { if (!(e.target as HTMLElement).closest("a")) onClick(); }}
+      onKeyDown={(e) => {
+        if (e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) return;
+        e.preventDefault();
+        onClick();
+      }}
       sx={{
-        flex: 1, minWidth: 0, textAlign: "left", bg: "transparent", border: 0, p: 1, borderRadius: "sm",
-        font: "inherit", color: "inherit", cursor: "pointer",
+        flex: 1, minWidth: 0, textAlign: "left", p: 1, borderRadius: "sm", cursor: "pointer",
         "&:hover": { bg: "muted" },
         "&:focus-visible": { outline: "2px solid", outlineColor: "accent" },
       }}
     >
-      <Text
+      <Box
         sx={{
-          display: "block", whiteSpace: "pre-wrap", overflowWrap: "anywhere",
+          whiteSpace: "pre-wrap", overflowWrap: "anywhere",
           color: dimmed ? "secondary" : "text", textDecoration: struck ? "line-through" : "none",
         }}
       >
         {title}
-      </Text>
-      {meta && <Text variant="meta">{meta}</Text>}
+      </Box>
+      {meta && <Text as="div" variant="meta">{meta}</Text>}
     </Box>
   );
 }

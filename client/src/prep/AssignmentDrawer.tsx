@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Box, Button, Flex, Input, Label, Select, Text } from "theme-ui";
-import { TextArea } from "../components/TextArea";
+import { NoteEditor } from "../components/NoteEditor";
 import type { AssignmentStatus, AssignmentUpdate } from "@cornerdesk/shared";
 import {
   type Assignment, type Track, formatMinutes, useDeleteAssignment, useUpdateAssignment, useWeeks,
@@ -117,12 +117,11 @@ export function AssignmentDrawer({ assignment: a, tracks, onClose }: Props) {
       </Flex>
 
       <Box>
-        <Label htmlFor="d-notes">Notes</Label>
-        <TextArea
-          id="d-notes"
+        <NoteEditor
+          label="Notes"
           rows={6}
           value={notes}
-          onChange={(e) => setNotes(e.target.value)}
+          onChange={setNotes}
           onBlur={() => notes !== (a.notes ?? "") && save({ notes: notes || null })}
         />
         <Text variant="meta" aria-live="polite">

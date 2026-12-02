@@ -6,8 +6,8 @@ import { Placeholder } from "@tiptap/extensions";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import {
-  Bold, Code, Italic, Link as LinkIcon, List, ListOrdered, type LucideIcon, Quote, Redo2, Strikethrough,
-  Underline as UnderlineIcon, Undo2, Unlink,
+  Bold, Code, Italic, Link as LinkIcon, List, ListIndentDecrease, ListIndentIncrease, ListOrdered, type LucideIcon, Quote,
+  Redo2, Strikethrough, Underline as UnderlineIcon, Undo2, Unlink,
 } from "lucide-react";
 import { Box, Button, Flex, Label } from "theme-ui";
 import { richText } from "./richText";
@@ -138,6 +138,10 @@ const blockShortcuts = Extension.create({
     "Mod-Shift-8": ({ editor }) => toggleBlock(editor, "bulletList"),
     "Mod-Shift-7": ({ editor }) => toggleBlock(editor, "orderedList"),
     "Mod-Shift-b": ({ editor }) => toggleBlock(editor, "blockquote"),
+    // Inside a list, Tab never leaves the editor, even when the item can't move (a first item has
+    // nothing above it to nest under). Outside a list it still moves focus, so keyboard users aren't trapped.
+    Tab: ({ editor }) => editor.isActive("listItem") && (editor.commands.sinkListItem("listItem") || true),
+    "Shift-Tab": ({ editor }) => editor.isActive("listItem") && (editor.commands.liftListItem("listItem") || true),
   }),
 });
 
@@ -154,6 +158,8 @@ function Toolbar({ editor }: { editor: Editor }) {
       bulletList: e.isActive("bulletList"),
       orderedList: e.isActive("orderedList"),
       blockquote: e.isActive("blockquote"),
+      canIndent: e.can().sinkListItem("listItem"),
+      canOutdent: e.isActive("listItem") && e.can().liftListItem("listItem"),
       code: e.isActive("code"),
       link: e.isActive("link"),
       canUndo: e.can().undo(),
@@ -192,6 +198,8 @@ function Toolbar({ editor }: { editor: Editor }) {
       <Divider />
       <ToolButton icon={List} label="Bulleted list" shortcut={`${MOD}Shift+8`} pressed={state.bulletList} onClick={() => toggleBlock(editor, "bulletList")} />
       <ToolButton icon={ListOrdered} label="Numbered list" shortcut={`${MOD}Shift+7`} pressed={state.orderedList} onClick={() => toggleBlock(editor, "orderedList")} />
+      <ToolButton icon={ListIndentIncrease} label="Indent" shortcut="Tab" disabled={!state.canIndent} onClick={() => run().sinkListItem("listItem").run()} />
+      <ToolButton icon={ListIndentDecrease} label="Outdent" shortcut="Shift+Tab" disabled={!state.canOutdent} onClick={() => run().liftListItem("listItem").run()} />
       <ToolButton icon={Quote} label="Quote" shortcut={`${MOD}Shift+B`} pressed={state.blockquote} onClick={() => toggleBlock(editor, "blockquote")} />
       <Divider />
       <ToolButton icon={Code} label="Code" shortcut={`${MOD}E`} pressed={state.code} onClick={() => run().toggleCode().run()} />
